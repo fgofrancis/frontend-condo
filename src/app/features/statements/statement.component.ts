@@ -46,6 +46,7 @@ import { Statement, StatementsApi } from './statements.api';
           <div><small>Cargos</small><strong>{{ s.totalDebits | money }}</strong></div>
           <div><small>Pagos</small><strong class="credit">{{ s.totalCredits | money }}</strong></div>
           <div class="due"><small>Saldo adeudado</small><strong [class.debt]="s.apartment.currentBalance > 0">{{ s.apartment.currentBalance | money }}</strong></div>
+          @if (s.apartment.creditBalance > 0) { <div><small>Saldo a favor</small><strong class="credit">{{ s.apartment.creditBalance | money }}</strong></div> }
           @if (s.overdueAmount > 0) { <div class="due"><small>De lo cual vencido</small><strong class="debt">{{ s.overdueAmount | money }}</strong></div> }
         </div>
 
@@ -56,10 +57,10 @@ import { Statement, StatementsApi } from './statements.api';
             <tbody>
               @for (m of s.movements; track $index) {
                 <tr [class.voided]="m.type === 'PAYMENT_VOID'">
-                  <td class="nowrap">{{ m.date }}</td><td>{{ m.description }}</td>
+                  <td class="nowrap">{{ m.date }}</td><td>{{ m.description }}@if (m.type === 'LATE_FEE') { <span class="badge badge-bad">Recargo</span> }</td>
                   <td class="num">{{ m.debit ? (m.debit | money) : '' }}</td>
                   <td class="num credit">{{ m.credit ? (m.credit | money) : '' }}</td>
-                  <td class="num"><strong>{{ m.balance | money }}</strong></td>
+                  <td class="num" [class.credit]="m.balance < 0"><strong>{{ m.balance | money }}</strong></td>
                 </tr>
               }
             </tbody>

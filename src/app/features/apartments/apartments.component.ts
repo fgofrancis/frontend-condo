@@ -7,6 +7,7 @@ import { ToastService } from '../../core/toast.service';
 import { ModalComponent } from '../../shared/modal.component';
 import { MoneyPipe } from '../../shared/money.pipe';
 import { PagerComponent } from '../../shared/pager.component';
+import { PaymentsApi } from '../payments/payments.api';
 import { Owner, OwnersApi } from '../owners/owners.api';
 import { Apartment, ApartmentsApi, Summary } from './apartments.api';
 
@@ -25,6 +26,7 @@ import { Apartment, ApartmentsApi, Summary } from './apartments.api';
         <div class="kpi"><dt>Apartamentos activos</dt><dd>{{ s.activeApartments }}</dd></div>
         <div class="kpi"><dt>Con deuda</dt><dd>{{ s.withDebt }}</dd></div>
         <div class="kpi"><dt>Deuda total</dt><dd [class.debt]="s.totalBalance > 0">{{ s.totalBalance | money }}</dd></div>
+        @if (s.totalCredit > 0) { <div class="kpi"><dt>Saldo a favor total</dt><dd class="credit">{{ s.totalCredit | money }}</dd></div> }
       </dl>
     }
 
@@ -39,7 +41,7 @@ import { Apartment, ApartmentsApi, Summary } from './apartments.api';
         <div class="empty"><strong>No hay apartamentos que mostrar</strong>Prueba con otra búsqueda o crea un apartamento nuevo.</div>
       } @else {
         <div class="table-wrap"><table>
-          <thead><tr><th>Apartamento</th><th>Propietario</th><th class="num">Cuota mensual</th><th class="num">Saldo adeudado</th><th></th></tr></thead>
+          <thead><tr><th>Apartamento</th><th>Propietario</th><th class="num">Cuota mensual</th><th class="num">Saldo adeudado</th><th class="num">A favor</th><th></th></tr></thead>
           <tbody>
             @for (a of items(); track a.id) {
               <tr>
@@ -47,9 +49,11 @@ import { Apartment, ApartmentsApi, Summary } from './apartments.api';
                 <td>{{ a.ownerName }}</td>
                 <td class="num">{{ a.feeAmount | money }}</td>
                 <td class="num" [class.debt]="a.balance > 0">{{ a.balance | money }}</td>
+                <td class="num" [class.credit]="a.creditBalance > 0">{{ a.creditBalance > 0 ? (a.creditBalance | money) : '' }}</td>
                 <td class="row-actions">
                   <a class="btn-text" [routerLink]="['/statements', a.id]">Estado de cuenta</a>
-                  @if (auth.hasRole('ADMIN','TREASURER') && a.balance > 0) { <a class="btn-text" routerLink="/payments" [queryParams]="{ newFor: a.id }">Registrar pago</a> }
+                  @if (auth.hasRole('ADMIN','TREASURER') && a.creditBalance > 0 && a.balance > 0) { <button class="btn-text" (click)="applyCredit(a)">Aplicar saldo a favor</button> }
+                  @if (auth.hasRole('ADMIN','TREASURER') && a.active) { <a class="btn-text" routerLink="/payments" [queryParams]="{ newFor: a.id }">Registrar pago</a> }
                   @if (auth.hasRole('ADMIN')) { <button class="btn-text" (click)="openForm(a)">Editar</button> }
                 </td>
               </tr>
@@ -91,6 +95,7 @@ export class ApartmentsComponent implements OnInit {
   auth = inject(AuthService);
   private api = inject(ApartmentsApi);
   private ownersApi = inject(OwnersApi);
+  private paymentsApi = inject(PaymentsApi);
   private toast = inject(ToastService);
   private fb = inject(FormBuilder);
   items = signal<Apartment[]>([]); owners = signal<Owner[]>([]); summary = signal<Summary | null>(null);
@@ -108,6 +113,13 @@ export class ApartmentsComponent implements OnInit {
   bad(c: string) { const x = this.form.get(c)!; return x.invalid && (x.touched || x.dirty); }
   search(v: string) { clearTimeout(this.timer); this.timer = setTimeout(() => { this.q = v.trim(); this.load(0); }, 300); }
   toggleDebt(v: boolean) { this.debtOnly = v; this.load(0); }
+  applyCredit(a: Apartment) {
+    this.paymentsApi.applyCredit(a.id).subscribe({
+      next: r => { this.toast.ok(r.applied > 0 ? `Se aplicaron ${r.applied} del saldo a favor` : 'No había saldo a favor por aplicar'); this.load(this.page()); this.loadSummary(); },
+      error: e => this.toast.error(errorMessage(e)),
+    });
+  }
+
   loadSummary() { this.api.summary().subscribe(s => this.summary.set(s)); }
 
   load(page: number) {

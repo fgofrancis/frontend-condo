@@ -61,23 +61,27 @@ const today = () => new Date().toLocaleDateString('sv-SE');
         <form [formGroup]="form" (ngSubmit)="register()" novalidate>
           @if (formError()) { <div class="form-error" role="alert">{{ formError() }}</div> }
           <div class="form-grid">
-            <div class="field full"><label for="a">Apartamento con deuda</label>
+            <div class="field full"><label for="a">Apartamento</label>
               <select id="a" formControlName="apartmentId" (change)="onApartment()" [class.invalid]="bad('apartmentId')">
                 <option value="" disabled>Selecciona un apartamento</option>
-                @for (a of apartments(); track a.id) { <option [value]="a.id">{{ a.code }} · {{ a.ownerName }} · {{ a.balance | money }}</option> }
+                @for (a of apartments(); track a.id) { <option [value]="a.id">{{ a.code }} · {{ a.ownerName }} · {{ a.balance > 0 ? 'debe ' + (a.balance | money) : 'al día' }}</option> }
               </select>
-              @if (!apartments().length) { <span class="hint">No hay apartamentos con saldo pendiente.</span> }
-              @if (selected(); as a) { <span class="hint">Saldo adeudado: <strong>{{ a.balance | money }}</strong> · se aplica a las cuotas más antiguas primero</span> }</div>
+              @if (selected(); as a) { <span class="hint">Saldo adeudado: <strong>{{ a.balance | money }}</strong>@if (a.creditBalance > 0) { · saldo a favor: <strong>{{ a.creditBalance | money }}</strong> } · se aplica a las cuotas más antiguas primero</span> }</div>
             <div class="field"><label for="m">Monto (RD$)</label>
-              <input id="m" type="number" step="0.01" inputmode="decimal" formControlName="amount" [class.invalid]="bad('amount')">
-              @if (form.controls.amount.errors?.['max']) { <span class="err">Excede el saldo adeudado</span> }
-              @else if (bad('amount')) { <span class="err">Indica un monto mayor que cero</span> }</div>
+              <input id="m" type="number" step="0.01" inputmode="decimal" formControlName="amount" (input)="recalcExcess()" [class.invalid]="bad('amount')">
+              @if (bad('amount')) { <span class="err">Indica un monto mayor que cero</span> }</div>
             <div class="field"><label for="d">Fecha del pago</label>
               <input id="d" type="date" [max]="maxDate" formControlName="paymentDate" [class.invalid]="bad('paymentDate')"></div>
             <div class="field"><label for="me">Método</label>
               <select id="me" formControlName="method">@for (m of methodKeys; track m) { <option [value]="m">{{ methods[m] }}</option> }</select></div>
             <div class="field"><label for="r">Referencia</label><input id="r" formControlName="reference" placeholder="N.º de transferencia o cheque"></div>
             <div class="field full"><label for="n">Notas (opcional)</label><input id="n" formControlName="notes"></div>
+            @if (excess() > 0) {
+              <div class="full form-error" style="background:var(--warn-soft);color:var(--warn)">
+                El monto supera el saldo adeudado. El excedente de <strong>{{ excess() | money }}</strong> quedará como <strong>saldo a favor</strong> y se aplicará a las próximas cuotas.
+                <label class="check" style="margin-top:6px"><input type="checkbox" formControlName="allowCredit"> Confirmo el pago adelantado</label>
+              </div>
+            }
           </div>
           <div class="modal-foot">
             <button type="button" class="btn btn-ghost" (click)="regOpen.set(false)">Cancelar</button>
@@ -106,6 +110,7 @@ const today = () => new Date().toLocaleDateString('sv-SE');
     @if (detail(); as p) {
       <app-modal [title]="p.receipt" (closed)="detail.set(null)">
         <p style="margin-top:0">{{ p.apartmentCode }} · {{ p.ownerName }}<br><span class="muted">{{ p.paymentDate }} · {{ methods[p.method] }} {{ p.reference }}</span></p>
+        @if (p.creditAmount > 0) { <p class="muted">Pago adelantado: {{ p.creditAmount | money }} quedó como saldo a favor@if (p.status === 'ACTIVE') { (sin aplicar aún: {{ p.creditRemaining | money }}) }.</p> }
         <table><thead><tr><th>Cuota</th><th class="num">Monto aplicado</th></tr></thead>
           <tbody>@for (al of p.allocations; track al.feeId) { <tr><td>{{ al.concept }} {{ al.period }}</td><td class="num">{{ al.amount | money }}</td></tr> }</tbody></table>
         @if (p.status === 'CANCELLED') {
@@ -130,11 +135,14 @@ export class PaymentsComponent implements OnInit {
 
   form = this.fb.nonNullable.group({
     apartmentId: ['', Validators.required],
-    amount: [null as number | null, [Validators.required, Validators.min(0.01), (c: AbstractControl): ValidationErrors | null => {
-      const max = this.selected()?.balance; return max != null && Number(c.value) > max ? { max: true } : null; }]],
+    amount: [null as number | null, [Validators.required, Validators.min(0.01)]],
     paymentDate: [today(), Validators.required],
-    method: ['CASH' as Method, Validators.required], reference: [''], notes: [''],
+    method: ['CASH' as Method, Validators.required], reference: [''], notes: [''], allowCredit: [false],
   });
+
+  /** Excedente sobre el saldo adeudado (pago adelantado). */
+  excess = signal(0);
+
   cancelForm = this.fb.nonNullable.group({ reason: ['', [Validators.required, Validators.minLength(5), Validators.maxLength(300)]] });
 
   ngOnInit() { this.load(0); if (this.newFor && this.auth.hasRole('ADMIN', 'TREASURER')) this.openRegister(this.newFor); }
@@ -151,6 +159,7 @@ export class PaymentsComponent implements OnInit {
   openRegister(apartmentId = '') {
     this.formError.set(''); this.selected.set(null);
     this.form.reset({ apartmentId: '', amount: null, paymentDate: today(), method: 'CASH', reference: '', notes: '' });
+    this.excess.set(0);
     this.apartmentsApi.list('', true, 0, 100).subscribe(r => {
       this.apartments.set(r.content.filter(a => a.active));
       if (apartmentId) { this.form.patchValue({ apartmentId }); this.onApartment(); }
@@ -164,8 +173,15 @@ export class PaymentsComponent implements OnInit {
     this.form.patchValue({ amount: a ? Math.min(a.feeAmount, a.balance) : null });   // sugiere la cuota mensual
   }
 
+  recalcExcess() {
+    const a = this.selected(), amount = Number(this.form.controls.amount.value ?? 0);
+    this.excess.set(a && amount > a.balance ? Math.round((amount - a.balance) * 100) / 100 : 0);
+  }
+
   register() {
+    this.recalcExcess();
     if (this.form.invalid) { this.form.markAllAsTouched(); return; }
+    if (this.excess() > 0 && !this.form.controls.allowCredit.value) { this.formError.set('Confirma el pago adelantado para continuar'); return; }
     this.saving.set(true); this.formError.set('');
     const v = this.form.getRawValue();
     this.api.register({ ...v, amount: Number(v.amount) }).subscribe({

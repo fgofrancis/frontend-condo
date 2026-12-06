@@ -2,9 +2,9 @@ import { HttpClient, HttpParams } from '@angular/common/http';
 import { Injectable, inject } from '@angular/core';
 import { Page } from '../../core/models';
 
-export interface Apartment { id: string; code: string; description?: string; ownerId: string; ownerName: string; feeAmount: number; balance: number; active: boolean; }
+export interface Apartment { id: string; code: string; description?: string; ownerId: string; ownerName: string; feeAmount: number; balance: number; creditBalance: number; active: boolean; }
 export interface ApartmentInput { code: string; description: string; ownerId: string; feeAmount: number; }
-export interface Summary { activeApartments: number; withDebt: number; totalBalance: number; }
+export interface Summary { activeApartments: number; withDebt: number; totalBalance: number; totalCredit: number; }
 
 @Injectable({ providedIn: 'root' })
 export class ApartmentsApi {
