@@ -1,7 +1,7 @@
 import { HttpClient, HttpParams } from '@angular/common/http';
 import { Injectable, inject } from '@angular/core';
 
-export interface Movement { date: string; type: 'FEE' | 'LATE_FEE' | 'PAYMENT' | 'PAYMENT_VOID'; description: string; reference: string; debit: number; credit: number; balance: number; }
+export interface Movement { date: string; type: 'FEE' | 'EXTRA' | 'LATE_FEE' | 'PAYMENT' | 'PAYMENT_VOID'; description: string; reference: string; debit: number; credit: number; balance: number; }
 export interface Statement {
   apartment: { id: string; code: string; description?: string; feeAmount: number; currentBalance: number; creditBalance: number };
   owner: { id: string; fullName: string; documentId: string; email?: string; phone?: string };

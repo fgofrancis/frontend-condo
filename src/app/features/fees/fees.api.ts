@@ -3,7 +3,7 @@ import { Injectable, inject } from '@angular/core';
 import { Page } from '../../core/models';
 
 export type FeeStatus = 'PENDING' | 'PARTIAL' | 'PAID' | 'CANCELLED';
-export type FeeKind = 'REGULAR' | 'LATE_FEE' | 'OPENING';
+export type FeeKind = 'REGULAR' | 'LATE_FEE' | 'OPENING' | 'EXTRA';
 export interface Fee { id: string; apartmentId: string; apartmentCode: string; ownerName: string; period: string; concept: string; amount: number; paidAmount: number; remaining: number; dueDate: string; status: FeeStatus; overdue: boolean; kind: FeeKind; waiveReason?: string; }
 export interface GenerateResult { created: number; skipped: number; }
 

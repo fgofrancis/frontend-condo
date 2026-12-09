@@ -7,6 +7,7 @@ import { MoneyPipe } from '../../shared/money.pipe';
 import { Apartment, ApartmentsApi } from '../apartments/apartments.api';
 import { Statement, StatementsApi } from './statements.api';
 
+
 @Component({
   selector: 'app-statement',
   standalone: true,
@@ -53,11 +54,11 @@ import { Statement, StatementsApi } from './statements.api';
         @if (!s.movements.length) { <div class="empty">No hay movimientos en este rango.</div> }
         @else {
           <div class="table-wrap"><table class="ledger">
-            <thead><tr><th>Fecha</th><th>Detalle</th><th class="num">Cargo</th><th class="num">Pago</th><th class="num">Saldo</th></tr></thead>
+            <thead><tr><th>Fecha</th><th>Detalle</th><th class="num">Cargo</th><th class="num">Pago</th><th class="num">Saldo (negativo = a favor)</th></tr></thead>
             <tbody>
               @for (m of s.movements; track $index) {
                 <tr [class.voided]="m.type === 'PAYMENT_VOID'">
-                  <td class="nowrap">{{ m.date }}</td><td>{{ m.description }}@if (m.type === 'LATE_FEE') { <span class="badge badge-bad">Recargo</span> }</td>
+                  <td class="nowrap">{{ m.date }}</td><td>{{ m.description }}@if (m.type === 'LATE_FEE') { <span class="badge badge-bad">Recargo</span> }@if (m.type === 'EXTRA') { <span class="badge badge-info">Extra</span> }</td>
                   <td class="num">{{ m.debit ? (m.debit | money) : '' }}</td>
                   <td class="num credit">{{ m.credit ? (m.credit | money) : '' }}</td>
                   <td class="num" [class.credit]="m.balance < 0"><strong>{{ m.balance | money }}</strong></td>

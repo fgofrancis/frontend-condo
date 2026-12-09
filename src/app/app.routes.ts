@@ -15,6 +15,7 @@ export const routes: Routes = [
       { path: 'apartments', canActivate: [tenantGuard], loadChildren: () => import('./features/apartments/apartments.routes').then(m => m.ROUTES) },
       { path: 'owners', canActivate: [tenantGuard], loadChildren: () => import('./features/owners/owners.routes').then(m => m.ROUTES) },
       { path: 'fees', canActivate: [tenantGuard], loadChildren: () => import('./features/fees/fees.routes').then(m => m.ROUTES) },
+      { path: 'levies', canActivate: [tenantGuard], loadChildren: () => import('./features/levies/levies.routes').then(m => m.ROUTES) },
       { path: 'payments', canActivate: [tenantGuard], loadChildren: () => import('./features/payments/payments.routes').then(m => m.ROUTES) },
       { path: 'statements', canActivate: [tenantGuard], loadChildren: () => import('./features/statements/statements.routes').then(m => m.ROUTES) },
     ],

@@ -18,24 +18,24 @@ const thisMonth = () => new Date().toLocaleDateString('sv-SE').slice(0, 7);
 @Component({
   selector: 'app-fees',
   standalone: true,
-  imports: [ReactiveFormsModule, ModalComponent, PagerComponent, MoneyPipe, StatusBadgeComponent,  LateFeePolicyComponent, LateFeeRunComponent],
+  imports: [ReactiveFormsModule, ModalComponent, PagerComponent, MoneyPipe, StatusBadgeComponent, LateFeePolicyComponent, LateFeeRunComponent],
   template: `
     <div class="page-head">
-      <div><h1>Cuotas</h1><p>Cargos mensuales por apartamento. Los pagos se aplican primero a la cuota más antigua.</p></div>
-            <div class="actions">
+      <div><h1>Cuotas</h1><p>Cargos por apartamento. Los pagos se aplican primero a la cuota más antigua.</p></div>
+      <div class="actions">
         @if (auth.hasRole('ADMIN')) { <button class="btn btn-ghost" (click)="policyOpen.set(true)">Configurar mora</button> }
         @if (auth.hasRole('ADMIN','TREASURER')) {
           <button class="btn btn-ghost" (click)="runOpen.set(true)">Recargos por mora</button>
           <button class="btn btn-primary" (click)="openGenerate()">Generar cuotas del mes</button>
         }
-      </div>      
+      </div>
     </div>
 
     <div class="toolbar">
       <div class="field"><label for="p">Periodo</label><input id="p" type="month" [value]="period" (change)="period = $any($event.target).value; load(0)"></div>
       <div class="field"><label for="k">Tipo</label>
         <select id="k" (change)="kind = $any($event.target).value; load(0)">
-          <option value="">Todos</option><option value="REGULAR">Cuotas</option><option value="LATE_FEE">Recargos por mora</option><option value="OPENING">Saldos iniciales</option></select></div>
+          <option value="">Todos</option><option value="REGULAR">Cuotas</option><option value="EXTRA">Extraordinarias</option><option value="LATE_FEE">Recargos por mora</option><option value="OPENING">Saldos iniciales</option></select></div>
       <div class="field"><label for="s">Estado</label>
         <select id="s" (change)="status = $any($event.target).value; load(0)">
           <option value="">Todos</option><option value="PENDING">Pendiente</option><option value="PARTIAL">Abonada</option>
@@ -58,6 +58,7 @@ const thisMonth = () => new Date().toLocaleDateString('sv-SE').slice(0, 7);
                 <td><strong>{{ f.apartmentCode }}</strong><div class="muted">{{ f.ownerName }}</div></td>
                 <td>{{ f.concept }}
                   @if (f.kind === 'LATE_FEE') { <span class="badge badge-bad">Recargo</span> }
+                  @if (f.kind === 'EXTRA') { <span class="badge badge-info">Extra</span> }
                   @if (f.waiveReason) { <div class="muted" style="font-size:.8rem">Condonado: {{ f.waiveReason }}</div> }</td>
                 <td class="nowrap">{{ f.dueDate }}</td>
                 <td class="num">{{ f.amount | money }}</td><td class="num">{{ f.paidAmount | money }}</td>
@@ -95,19 +96,19 @@ const thisMonth = () => new Date().toLocaleDateString('sv-SE').slice(0, 7);
     }
 
     @if (waiveTarget(); as f) {
-    <app-modal [title]="'Condonar recargo · ' + f.apartmentCode" (closed)="waiveTarget.set(null)">
-      <form [formGroup]="waiveForm" (ngSubmit)="confirmWaive()" novalidate>
-        @if (formError()) { <div class="form-error" role="alert">{{ formError() }}</div> }
-        <p style="margin-top:0">Se condonará lo pendiente de <strong>{{ f.concept }}</strong> ({{ f.remaining | money }}). Quedará registrado quién lo hizo y por qué.</p>
-        <div class="field"><label for="wr">Motivo</label>
-          <textarea id="wr" rows="3" formControlName="reason" [class.invalid]="waiveForm.touched && waiveForm.invalid"></textarea>
-          @if (waiveForm.touched && waiveForm.invalid) { <span class="err">Explica el motivo (mínimo 5 caracteres)</span> }</div>
-        <div class="modal-foot">
-          <button type="button" class="btn btn-ghost" (click)="waiveTarget.set(null)">Volver</button>
-          <button class="btn btn-danger" [disabled]="saving()">{{ saving() ? 'Condonando…' : 'Condonar recargo' }}</button>
-        </div>
-      </form>
-    </app-modal>
+      <app-modal [title]="'Condonar recargo · ' + f.apartmentCode" (closed)="waiveTarget.set(null)">
+        <form [formGroup]="waiveForm" (ngSubmit)="confirmWaive()" novalidate>
+          @if (formError()) { <div class="form-error" role="alert">{{ formError() }}</div> }
+          <p style="margin-top:0">Se condonará lo pendiente de <strong>{{ f.concept }}</strong> ({{ f.remaining | money }}). Quedará registrado quién lo hizo y por qué.</p>
+          <div class="field"><label for="wr">Motivo</label>
+            <textarea id="wr" rows="3" formControlName="reason" [class.invalid]="waiveForm.touched && waiveForm.invalid"></textarea>
+            @if (waiveForm.touched && waiveForm.invalid) { <span class="err">Explica el motivo (mínimo 5 caracteres)</span> }</div>
+          <div class="modal-foot">
+            <button type="button" class="btn btn-ghost" (click)="waiveTarget.set(null)">Volver</button>
+            <button class="btn btn-danger" [disabled]="saving()">{{ saving() ? 'Condonando…' : 'Condonar recargo' }}</button>
+          </div>
+        </form>
+      </app-modal>
     }
 
     @if (policyOpen()) { <app-late-fee-policy (closed)="policyOpen.set(false)" /> }
@@ -131,7 +132,7 @@ export class FeesComponent implements OnInit {
 
   load(page: number) {
     this.loading.set(true);
-    this.api.list({ period: this.period, status: this.status, overdueOnly: this.overdueOnly }, page).subscribe({
+    this.api.list({ period: this.period, status: this.status, kind: this.kind, overdueOnly: this.overdueOnly }, page).subscribe({
       next: r => { this.items.set(r.content); this.page.set(r.page.number); this.totalPages.set(r.page.totalPages); this.loading.set(false); },
       error: e => { this.loading.set(false); this.toast.error(errorMessage(e)); },
     });
@@ -154,7 +155,7 @@ export class FeesComponent implements OnInit {
 
   openWaive(f: Fee) { this.formError.set(''); this.waiveForm.reset({ reason: '' }); this.waiveTarget.set(f); }
 
-    confirmWaive() {
+  confirmWaive() {
     const f = this.waiveTarget();
     if (!f || this.waiveForm.invalid) { this.waiveForm.markAllAsTouched(); return; }
     this.saving.set(true); this.formError.set('');
@@ -163,7 +164,6 @@ export class FeesComponent implements OnInit {
       error: e => { this.saving.set(false); this.formError.set(errorMessage(e)); },
     });
   }
-
 
   cancel(f: Fee) {
     if (!confirm(`¿Anular la cuota ${f.period} de ${f.apartmentCode}? Dejará de sumar al saldo.`)) return;

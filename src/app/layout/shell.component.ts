@@ -14,13 +14,18 @@ import { AuthService } from '../core/auth.service';
     <div class="shell">
       @if (open()) { <div class="scrim" (click)="open.set(false)"></div> }
       <aside class="side" [class.open]="open()">
-        <div class="brand">{{ auth.user()?.tenantName }}<small>Administración de condominio</small></div>
+        <div class="brand">{{ auth.user()?.tenantName }}<small>{{ auth.isPlatform() ? 'Gestión de la plataforma' : 'Administración de condominio' }}</small></div>
         <nav class="nav" (click)="open.set(false)">
-          <a routerLink="/apartments" routerLinkActive="active">Apartamentos</a>
-          <a routerLink="/owners" routerLinkActive="active">Propietarios</a>
-          <a routerLink="/fees" routerLinkActive="active">Cuotas</a>
-          <a routerLink="/payments" routerLinkActive="active">Pagos</a>
-          <a routerLink="/statements" routerLinkActive="active">Estados de cuenta</a>
+          @if (auth.isPlatform()) {
+            <a routerLink="/platform/tenants" routerLinkActive="active">Condominios</a>
+          } @else {
+            <a routerLink="/apartments" routerLinkActive="active">Apartamentos</a>
+            <a routerLink="/owners" routerLinkActive="active">Propietarios</a>
+            <a routerLink="/fees" routerLinkActive="active">Cuotas</a>
+            <a routerLink="/levies" routerLinkActive="active">Cuotas extraordinarias</a>
+            <a routerLink="/payments" routerLinkActive="active">Pagos</a>
+            <a routerLink="/statements" routerLinkActive="active">Estados de cuenta</a>
+          }
         </nav>
         <div class="side-foot">
           <strong>{{ auth.user()?.fullName }}</strong>
@@ -34,6 +39,5 @@ import { AuthService } from '../core/auth.service';
 export class ShellComponent {
   auth = inject(AuthService);
   open = signal(false);
-  //roleLabel = () => ({ ADMIN: 'Administrador', TREASURER: 'Tesorería', VIEWER: 'Solo lectura' } as const)[this.auth.user()?.role ?? 'VIEWER'];
   roleLabel = () => ({ ADMIN: 'Administrador', TREASURER: 'Tesorería', VIEWER: 'Solo lectura', PLATFORM_ADMIN: 'Operador de plataforma' } as const)[this.auth.user()?.role ?? 'VIEWER'];
 }
