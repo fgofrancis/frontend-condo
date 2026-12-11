@@ -1,8 +1,9 @@
 import { Routes } from '@angular/router';
-import { authGuard, homeGuard, platformGuard, tenantGuard } from './core/auth.guard';
+import { authGuard, homeGuard, ownerGuard, platformGuard, tenantGuard } from './core/auth.guard';
 
 export const routes: Routes = [
   { path: 'login', loadComponent: () => import('./features/auth/login.component').then(m => m.LoginComponent) },
+  { path: 'activate', loadComponent: () => import('./features/auth/activate.component').then(m => m.ActivateComponent) },
   {
     path: '',
     canActivate: [authGuard],
@@ -11,6 +12,8 @@ export const routes: Routes = [
       { path: '', pathMatch: 'full', canActivate: [homeGuard], children: [] },
       // --- Plataforma (super-admin) ---
       { path: 'platform/tenants', canActivate: [platformGuard], loadChildren: () => import('./features/platform/tenants.routes').then(m => m.ROUTES) },
+      // --- Portal del propietario ---
+      { path: 'portal', canActivate: [ownerGuard], loadChildren: () => import('./features/portal/portal.routes').then(m => m.ROUTES) },
       // --- Condominio ---
       { path: 'apartments', canActivate: [tenantGuard], loadChildren: () => import('./features/apartments/apartments.routes').then(m => m.ROUTES) },
       { path: 'owners', canActivate: [tenantGuard], loadChildren: () => import('./features/owners/owners.routes').then(m => m.ROUTES) },
@@ -22,4 +25,3 @@ export const routes: Routes = [
   },
   { path: '**', redirectTo: '' },
 ];
-
